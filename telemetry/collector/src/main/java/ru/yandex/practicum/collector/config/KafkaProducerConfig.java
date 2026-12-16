@@ -15,7 +15,7 @@ import java.util.Map;
 @Configuration
 public class KafkaProducerConfig {
 
-    @Bean(destroyMethod = "close")
+    @Bean(destroyMethod = "")
     public Producer<String, byte[]> kafkaProducer(
             @Value("${collector.kafka.bootstrap-servers}") String bootstrapServers
     ) {

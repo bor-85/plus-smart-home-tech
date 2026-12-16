@@ -1,5 +1,6 @@
 package ru.yandex.practicum.collector.model;
 
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
@@ -9,7 +10,10 @@ import lombok.ToString;
 @ToString(callSuper = true)
 public class LightSensorEvent extends SensorEvent {
 
+    @NotNull
     private Integer linkQuality;
+
+    @NotNull
     private Integer luminosity;
 
     @Override

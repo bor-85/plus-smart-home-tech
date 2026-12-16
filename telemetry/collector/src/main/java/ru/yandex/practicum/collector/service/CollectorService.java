@@ -11,6 +11,9 @@ import ru.yandex.practicum.collector.model.HubEvent;
 import ru.yandex.practicum.collector.model.SensorEvent;
 import ru.yandex.practicum.collector.serialization.AvroBinaryEncoder;
 
+import java.time.Instant;
+import java.util.Objects;
+
 @Service
 public class CollectorService {
 
@@ -35,17 +38,28 @@ public class CollectorService {
 
     public void collectSensorEvent(SensorEvent event) {
         GenericRecord avroEvent = mapper.toSensorEventAvro(event);
-        send(SENSOR_TOPIC, event.getHubId(), avroEvent);
+        send(SENSOR_TOPIC, event.getHubId(), event.getTimestamp(), avroEvent);
     }
 
     public void collectHubEvent(HubEvent event) {
         GenericRecord avroEvent = mapper.toHubEventAvro(event);
-        send(HUB_TOPIC, event.getHubId(), avroEvent);
+        send(HUB_TOPIC, event.getHubId(), event.getTimestamp(), avroEvent);
     }
 
-    private void send(String topic, String key, GenericRecord event) {
+    private void send(
+            String topic,
+            String key,
+            Instant eventTimestamp,
+            GenericRecord event
+    ) {
         byte[] value = encoder.encode(event);
-        ProducerRecord<String, byte[]> record = new ProducerRecord<>(topic, key, value);
+        long timestampMillis = Objects.requireNonNull(
+                eventTimestamp,
+                "Event timestamp must not be null"
+        ).toEpochMilli();
+
+        ProducerRecord<String, byte[]> record =
+                new ProducerRecord<>(topic, null, timestampMillis, key, value);
 
         kafkaProducer.send(record, (metadata, exception) -> {
             if (exception != null) {
