@@ -1,8 +1,7 @@
 package ru.yandex.practicum.collector.mapper;
 
 import org.apache.avro.Schema;
-import org.apache.avro.generic.GenericData;
-import org.apache.avro.generic.GenericRecord;
+import org.apache.avro.specific.SpecificRecordBase;
 import org.springframework.stereotype.Component;
 import ru.yandex.practicum.collector.model.ClimateSensorEvent;
 import ru.yandex.practicum.collector.model.DeviceAddedEvent;
@@ -15,12 +14,17 @@ import ru.yandex.practicum.collector.model.ScenarioRemovedEvent;
 import ru.yandex.practicum.collector.model.SensorEvent;
 import ru.yandex.practicum.collector.model.SwitchSensorEvent;
 import ru.yandex.practicum.collector.model.TemperatureSensorEvent;
+import ru.yandex.practicum.collector.model.HubEvent.ConditionType;
 import ru.yandex.practicum.collector.model.HubEvent.DeviceAction;
 import ru.yandex.practicum.collector.model.HubEvent.ScenarioCondition;
+import ru.yandex.practicum.kafka.telemetry.event.ActionTypeAvro;
 import ru.yandex.practicum.kafka.telemetry.event.ClimateSensorAvro;
+import ru.yandex.practicum.kafka.telemetry.event.ConditionOperationAvro;
+import ru.yandex.practicum.kafka.telemetry.event.ConditionTypeAvro;
 import ru.yandex.practicum.kafka.telemetry.event.DeviceActionAvro;
 import ru.yandex.practicum.kafka.telemetry.event.DeviceAddedEventAvro;
 import ru.yandex.practicum.kafka.telemetry.event.DeviceRemovedEventAvro;
+import ru.yandex.practicum.kafka.telemetry.event.DeviceTypeAvro;
 import ru.yandex.practicum.kafka.telemetry.event.HubEventAvro;
 import ru.yandex.practicum.kafka.telemetry.event.LightSensorAvro;
 import ru.yandex.practicum.kafka.telemetry.event.MotionSensorAvro;
@@ -37,28 +41,26 @@ import java.util.List;
 @Component
 public class AvroEventMapper {
 
-    public GenericRecord toSensorEventAvro(SensorEvent event) {
-        long timestamp = event.getTimestamp().toEpochMilli();
-
-        return makeRecord(
-                SensorEventAvro.getClassSchema(),
+    public SensorEventAvro toSensorEventAvro(SensorEvent event) {
+        return setFields(
+                new SensorEventAvro(),
                 "id", event.getId(),
                 "hubId", event.getHubId(),
-                "timestamp", timestamp,
+                "timestamp", event.getTimestamp(),
                 "payload", toSensorPayload(event)
         );
     }
 
-    public GenericRecord toHubEventAvro(HubEvent event) {
-        return makeRecord(
-                HubEventAvro.getClassSchema(),
+    public HubEventAvro toHubEventAvro(HubEvent event) {
+        return setFields(
+                new HubEventAvro(),
                 "hub_id", event.getHubId(),
-                "timestamp", event.getTimestamp().toEpochMilli(),
+                "timestamp", event.getTimestamp(),
                 "payload", toHubPayload(event)
         );
     }
 
-    private GenericRecord toSensorPayload(SensorEvent event) {
+    private SpecificRecordBase toSensorPayload(SensorEvent event) {
         if (event instanceof ClimateSensorEvent e) {
             return toClimateSensorAvro(e);
         } else if (event instanceof LightSensorEvent e) {
@@ -76,48 +78,50 @@ public class AvroEventMapper {
         );
     }
 
-    private GenericRecord toClimateSensorAvro(ClimateSensorEvent event) {
-        return makeRecord(
-                ClimateSensorAvro.getClassSchema(),
+    private ClimateSensorAvro toClimateSensorAvro(ClimateSensorEvent event) {
+        return setFields(
+                new ClimateSensorAvro(),
                 "temperature_c", event.getTemperatureC(),
                 "humidity", event.getHumidity(),
                 "co2_level", event.getCo2Level()
         );
     }
 
-    private GenericRecord toLightSensorAvro(LightSensorEvent event) {
-        return makeRecord(
-                LightSensorAvro.getClassSchema(),
+    private LightSensorAvro toLightSensorAvro(LightSensorEvent event) {
+        return setFields(
+                new LightSensorAvro(),
                 "link_quality", event.getLinkQuality(),
                 "luminosity", event.getLuminosity()
         );
     }
 
-    private GenericRecord toMotionSensorAvro(MotionSensorEvent event) {
-        return makeRecord(
-                MotionSensorAvro.getClassSchema(),
+    private MotionSensorAvro toMotionSensorAvro(MotionSensorEvent event) {
+        return setFields(
+                new MotionSensorAvro(),
                 "link_quality", event.getLinkQuality(),
                 "motion", event.getMotion(),
                 "voltage", event.getVoltage()
         );
     }
 
-    private GenericRecord toSwitchSensorAvro(SwitchSensorEvent event) {
-        return makeRecord(
-                SwitchSensorAvro.getClassSchema(),
+    private SwitchSensorAvro toSwitchSensorAvro(SwitchSensorEvent event) {
+        return setFields(
+                new SwitchSensorAvro(),
                 "state", event.getState()
         );
     }
 
-    private GenericRecord toTemperatureSensorAvro(TemperatureSensorEvent event) {
-        return makeRecord(
-                TemperatureSensorAvro.getClassSchema(),
+    private TemperatureSensorAvro toTemperatureSensorAvro(
+            TemperatureSensorEvent event
+    ) {
+        return setFields(
+                new TemperatureSensorAvro(),
                 "temperature_c", event.getTemperatureC(),
                 "temperature_f", event.getTemperatureF()
         );
     }
 
-    private GenericRecord toHubPayload(HubEvent event) {
+    private SpecificRecordBase toHubPayload(HubEvent event) {
         if (event instanceof DeviceAddedEvent e) {
             return toDeviceAddedAvro(e);
         } else if (event instanceof DeviceRemovedEvent e) {
@@ -133,72 +137,76 @@ public class AvroEventMapper {
         );
     }
 
-    private GenericRecord toDeviceAddedAvro(DeviceAddedEvent event) {
-        Schema schema = DeviceAddedEventAvro.getClassSchema();
-
-        return makeRecord(
-                schema,
+    private DeviceAddedEventAvro toDeviceAddedAvro(DeviceAddedEvent event) {
+        return setFields(
+                new DeviceAddedEventAvro(),
                 "id", event.getId(),
-                "type", enumSymbol(schema, "type", event.getDeviceType())
+                "type", DeviceTypeAvro.valueOf(event.getDeviceType().name())
         );
     }
 
-    private GenericRecord toDeviceRemovedAvro(DeviceRemovedEvent event) {
-        return makeRecord(
-                DeviceRemovedEventAvro.getClassSchema(),
+    private DeviceRemovedEventAvro toDeviceRemovedAvro(
+            DeviceRemovedEvent event
+    ) {
+        return setFields(
+                new DeviceRemovedEventAvro(),
                 "id", event.getId()
         );
     }
 
-    private GenericRecord toScenarioAddedAvro(ScenarioAddedEvent event) {
-        List<GenericRecord> conditions = event.getConditions().stream()
+    private ScenarioAddedEventAvro toScenarioAddedAvro(
+            ScenarioAddedEvent event
+    ) {
+        List<ScenarioConditionAvro> conditions = event.getConditions().stream()
                 .map(this::toScenarioConditionAvro)
                 .toList();
 
-        List<GenericRecord> actions = event.getActions().stream()
+        List<DeviceActionAvro> actions = event.getActions().stream()
                 .map(this::toDeviceActionAvro)
                 .toList();
 
-        return makeRecord(
-                ScenarioAddedEventAvro.getClassSchema(),
+        return setFields(
+                new ScenarioAddedEventAvro(),
                 "name", event.getName(),
                 "conditions", conditions,
                 "actions", actions
         );
     }
 
-    private GenericRecord toScenarioRemovedAvro(ScenarioRemovedEvent event) {
-        return makeRecord(
-                ScenarioRemovedEventAvro.getClassSchema(),
+    private ScenarioRemovedEventAvro toScenarioRemovedAvro(
+            ScenarioRemovedEvent event
+    ) {
+        return setFields(
+                new ScenarioRemovedEventAvro(),
                 "name", event.getName()
         );
     }
 
-    private GenericRecord toScenarioConditionAvro(ScenarioCondition condition) {
-        Schema schema = ScenarioConditionAvro.getClassSchema();
-
-        return makeRecord(
-                schema,
+    private ScenarioConditionAvro toScenarioConditionAvro(
+            ScenarioCondition condition
+    ) {
+        return setFields(
+                new ScenarioConditionAvro(),
                 "sensor_id", condition.getSensorId(),
-                "type", enumSymbol(schema, "type", condition.getType()),
-                "operation", enumSymbol(schema, "operation", condition.getOperation()),
-                "value", normalizeConditionValue(condition.getType(), condition.getValue())
+                "type", ConditionTypeAvro.valueOf(condition.getType().name()),
+                "operation",
+                ConditionOperationAvro.valueOf(condition.getOperation().name()),
+                "value",
+                normalizeConditionValue(condition.getType(), condition.getValue())
         );
     }
 
-    private GenericRecord toDeviceActionAvro(DeviceAction action) {
-        Schema schema = DeviceActionAvro.getClassSchema();
-
-        return makeRecord(
-                schema,
+    private DeviceActionAvro toDeviceActionAvro(DeviceAction action) {
+        return setFields(
+                new DeviceActionAvro(),
                 "sensor_id", action.getSensorId(),
-                "type", enumSymbol(schema, "type", action.getType()),
+                "type", ActionTypeAvro.valueOf(action.getType().name()),
                 "value", action.getValue()
         );
     }
 
     private Object normalizeConditionValue(
-            HubEvent.ConditionType conditionType,
+            ConditionType conditionType,
             Object value
     ) {
         if (conditionType == null) {
@@ -219,7 +227,7 @@ public class AvroEventMapper {
     }
 
     private Object normalizeBooleanConditionValue(
-            HubEvent.ConditionType conditionType,
+            ConditionType conditionType,
             Object value
     ) {
         if (value instanceof Boolean) {
@@ -230,7 +238,6 @@ public class AvroEventMapper {
             Integer integerValue = normalizeIntegerValue(conditionType, value);
 
             if (integerValue == 0 || integerValue == 1) {
-                // Сохраняем исходный формат JSON: 0/1 остаются Avro int.
                 return integerValue;
             }
         }
@@ -242,7 +249,7 @@ public class AvroEventMapper {
     }
 
     private Integer normalizeIntegerValue(
-            HubEvent.ConditionType conditionType,
+            ConditionType conditionType,
             Object value
     ) {
         if (!(value instanceof Number number)) {
@@ -263,34 +270,28 @@ public class AvroEventMapper {
         }
     }
 
-    private GenericData.EnumSymbol enumSymbol(
-            Schema recordSchema,
-            String fieldName,
-            Enum<?> value
+    private <T extends SpecificRecordBase> T setFields(
+            T record,
+            Object... fieldsAndValues
     ) {
-        if (value == null) {
-            throw new IllegalArgumentException(
-                    "Enum value for field " + fieldName + " must not be null"
-            );
-        }
-
-        return new GenericData.EnumSymbol(
-                recordSchema.getField(fieldName).schema(),
-                value.name()
-        );
-    }
-
-    private GenericRecord makeRecord(Schema schema, Object... fieldsAndValues) {
         if (fieldsAndValues.length % 2 != 0) {
             throw new IllegalArgumentException(
                     "Avro record fields must be supplied in pairs"
             );
         }
 
-        GenericData.Record record = new GenericData.Record(schema);
-
         for (int i = 0; i < fieldsAndValues.length; i += 2) {
-            record.put((String) fieldsAndValues[i], fieldsAndValues[i + 1]);
+            String fieldName = (String) fieldsAndValues[i];
+            Schema.Field field = record.getSchema().getField(fieldName);
+
+            if (field == null) {
+                throw new IllegalArgumentException(
+                        "Field '" + fieldName + "' not found in Avro schema "
+                                + record.getSchema().getFullName()
+                );
+            }
+
+            record.put(field.pos(), fieldsAndValues[i + 1]);
         }
 
         return record;

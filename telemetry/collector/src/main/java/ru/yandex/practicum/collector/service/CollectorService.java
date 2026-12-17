@@ -1,6 +1,6 @@
 package ru.yandex.practicum.collector.service;
 
-import org.apache.avro.generic.GenericRecord;
+import org.apache.avro.specific.SpecificRecordBase;
 import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
@@ -37,12 +37,12 @@ public class CollectorService {
     }
 
     public void collectSensorEvent(SensorEvent event) {
-        GenericRecord avroEvent = mapper.toSensorEventAvro(event);
+        SpecificRecordBase avroEvent = mapper.toSensorEventAvro(event);
         send(SENSOR_TOPIC, event.getHubId(), event.getTimestamp(), avroEvent);
     }
 
     public void collectHubEvent(HubEvent event) {
-        GenericRecord avroEvent = mapper.toHubEventAvro(event);
+        SpecificRecordBase avroEvent = mapper.toHubEventAvro(event);
         send(HUB_TOPIC, event.getHubId(), event.getTimestamp(), avroEvent);
     }
 
@@ -50,7 +50,7 @@ public class CollectorService {
             String topic,
             String key,
             Instant eventTimestamp,
-            GenericRecord event
+            SpecificRecordBase event
     ) {
         byte[] value = encoder.encode(event);
         long timestampMillis = Objects.requireNonNull(
